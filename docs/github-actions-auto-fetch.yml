@@ -1,0 +1,23 @@
+name: Auto Fetch Weather (07:00, 12:00, 15:00 WIB)
+
+on:
+  schedule:
+    # 00:00 UTC = 07:00 WIB
+    - cron: "0 0 * * *"
+    # 05:00 UTC = 12:00 WIB
+    - cron: "0 5 * * *"
+    # 08:00 UTC = 15:00 WIB
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-vercel-cron:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Vercel /api/cron endpoint
+        run: |
+          if [ -z "${{ secrets.VERCEL_APP_URL }}" ]; then
+            echo "Set repository secret VERCEL_APP_URL (contoh: https://weather-tracker.vercel.app)"
+            exit 1
+          fi
+          curl -fsSL -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.VERCEL_APP_URL }}/api/cron"

@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tracker Pengukuran Cuaca (14 Hari)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --accent: #ea580c;
+      --purple: #7c3aed;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --auto-bg: #e0f2fe;
+      --auto-text: #0369a1;
+      --manual-bg: #fef3c7;
+      --manual-text: #92400e;
+      --empty-bg: #f1f5f9;
+      --empty-text: #64748b;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: #ffffff;
+      padding: 20px 24px;
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .topbar h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+      font-weight: 700;
+    }
+
+    .topbar p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active { transform: translateY(1px); }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.22); }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-outline:hover { background: var(--surface-alt); border-color: #cbd5e1; }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+    .btn-danger:hover { background: #fecaca; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      margin: 4px 0 2px;
+      color: var(--text);
+    }
+
+    .stat-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .progress-bar {
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      background: var(--surface-alt);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    .tab-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .chart-box {
+      position: relative;
+      height: 310px;
+      width: 100%;
+    }
+
+    .export-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .status-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+
+    .status-banner.show { display: block; }
+    .status-banner.ok { background: var(--success-bg); color: var(--success); border: 1px solid #bbf7d0; }
+    .status-banner.err { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    /* Responsive table (modern-web-guidance: responsive-table) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 75vh);
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.86rem;
+    }
+
+    caption {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #1e293b;
+      color: #ffffff;
+    }
+
+    thead th {
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tbody th, tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      text-align: left;
+      font-weight: 600;
+      border-right: 1px solid var(--border);
+    }
+
+    tbody tr.today-row th,
+    tbody tr.today-row td {
+      background: #f0f9ff;
+    }
+
+    tbody tr:hover th,
+    tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .badge-otomatis { background: var(--auto-bg); color: var(--auto-text); }
+    .badge-manual { background: var(--manual-bg); color: var(--manual-text); }
+    .badge-kosong { background: var(--empty-bg); color: var(--empty-text); }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    @container (width < 720px) {
+      table, thead, tbody, tr, th, td {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        margin-block-end: 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: #e2e8f0;
+        border-right: none;
+      }
+
+      tbody td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        white-space: normal;
+      }
+
+      table {
+        --label-2: "Waktu";
+        --label-3: "Suhu (°C)";
+        --label-4: "Tekanan (hPa)";
+        --label-5: "Kelembaban (%)";
+        --label-6: "Angin (km/jam)";
+        --label-7: "Kondisi Cuaca";
+        --label-8: "Sumber";
+        --label-9: "Aksi";
+      }
+
+      td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 600; color: var(--muted); }
+      td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 600; color: var(--muted); }
+      td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 600; color: var(--muted); }
+      td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 600; color: var(--muted); }
+      td:nth-child(6)::before { content: var(--label-6) ": "; font-weight: 600; color: var(--muted); }
+      td:nth-child(7)::before { content: var(--label-7) ": "; font-weight: 600; color: var(--muted); }
+      td:nth-child(8)::before { content: var(--label-8) ": "; font-weight: 600; color: var(--muted); }
+      td:nth-child(9)::before { content: var(--label-9) ": "; font-weight: 600; color: var(--muted); }
+    }
+
+    /* Native modal dialog (modern-web-guidance: dialog) */
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0;
+      width: min(540px, calc(100vw - 24px));
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .dialog-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dialog-head h1 {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+
+    .dialog-body {
+      padding: 18px 20px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    .field label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .field input, .field select {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    .dialog-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .geo-results {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 150px;
+      overflow: auto;
+    }
+
+    .geo-item {
+      text-align: left;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .geo-item:hover { background: #e0f2fe; border-color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>Tracker Pengukuran Cuaca (14 Hari)</h1>
+        <p id="header-meta">Memuat konfigurasi lokasi...</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="btn-fetch-now">Ambil Data Sekarang</button>
+        <button type="button" class="btn-secondary" id="btn-sync-due">Sinkronkan Auto</button>
+        <button type="button" class="btn-secondary" id="btn-open-settings">Pengaturan Lokasi</button>
+      </div>
+    </header>
+
+    <div id="storage-warning" class="status-banner err" role="alert"></div>
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
+
+    <section class="stats-grid" aria-label="Ringkasan Statistik Cuaca">
+      <div class="stat-card">
+        <div class="stat-label">Progres 14 Hari</div>
+        <div class="stat-value" id="stat-progress">0 / 42</div>
+        <div class="stat-sub" id="stat-progress-pct">0% selesai</div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Suhu Rata-rata</div>
+        <div class="stat-value" id="stat-temp">- °C</div>
+        <div class="stat-sub" id="stat-temp-range">Min - / Maks -</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tekanan Rata-rata</div>
+        <div class="stat-value" id="stat-pressure">- hPa</div>
+        <div class="stat-sub" id="stat-pressure-range">Min - / Maks -</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Kelembaban Rata-rata</div>
+        <div class="stat-value" id="stat-humidity">- %</div>
+        <div class="stat-sub" id="stat-humidity-range">Min - / Maks -</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Angin Rata-rata</div>
+        <div class="stat-value" id="stat-wind">- km/jam</div>
+        <div class="stat-sub" id="stat-wind-range">Min - / Maks -</div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Kurva Pengukuran Cuaca">
+      <div class="panel-header">
+        <h2>Kurva Tren Pengukuran (07:00 vs 12:00 vs 15:00)</h2>
+        <div class="tabs" id="chart-tabs">
+          <button type="button" class="tab-btn" data-metric="temp_c" aria-pressed="true">Suhu (°C)</button>
+          <button type="button" class="tab-btn" data-metric="pressure_hpa" aria-pressed="false">Tekanan (hPa)</button>
+          <button type="button" class="tab-btn" data-metric="humidity_pct" aria-pressed="false">Kelembaban (%)</button>
+          <button type="button" class="tab-btn" data-metric="wind_kmh" aria-pressed="false">Angin (km/jam)</button>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="weather-chart"></canvas>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Tabel Data Pengukuran">
+      <div class="panel-header">
+        <div class="tabs" id="filter-tabs">
+          <button type="button" class="tab-btn" data-filter="all" aria-pressed="true">Semua (42)</button>
+          <button type="button" class="tab-btn" data-filter="today" aria-pressed="false">Hari Ini</button>
+          <button type="button" class="tab-btn" data-filter="empty" aria-pressed="false">Belum Terisi</button>
+          <button type="button" class="tab-btn" data-filter="filled" aria-pressed="false">Sudah Terisi</button>
+        </div>
+        <div class="export-bar">
+          <a class="btn-link btn-outline" href="/api/export/excel">Unduh Excel (.xlsx)</a>
+          <button type="button" class="btn-outline" id="btn-export-png">Unduh Grafik PNG</button>
+          <a class="btn-link btn-outline" href="/api/export/csv">Unduh CSV</a>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="weather-table-caption" class="table-wrapper">
+        <table>
+          <caption id="weather-table-caption">
+            Jadwal pengukuran cuaca 28 November – 11 Desember (07:00, 12:00, 15:00). Klik "Auto" untuk isi otomatis dari API atau "Edit" untuk input manual dari HP Android.
+          </caption>
+          <thead>
+            <tr>
+              <th>Hari / Tanggal</th>
+              <th>Waktu</th>
+              <th>Suhu (°C)</th>
+              <th>Tekanan (hPa)</th>
+              <th>Kelembaban (%)</th>
+              <th>Angin (km/jam)</th>
+              <th>Kondisi Cuaca</th>
+              <th>Sumber</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal Edit Measurement -->
+  <dialog id="edit-dialog" aria-labelledby="edit-dialog-title" closedby="any">
+    <div class="dialog-head">
+      <h1 id="edit-dialog-title">Edit Data Pengukuran</h1>
+      <button type="button" class="btn-outline btn-sm" id="btn-close-edit" aria-label="Tutup dialog">Tutup</button>
+    </div>
+    <form id="edit-form" method="dialog">
+      <div class="dialog-body">
+        <input type="hidden" id="edit-id" />
+        <div class="form-grid">
+          <div class="field">
+            <label for="edit-temp">Suhu Udara (°C)</label>
+            <input id="edit-temp" type="number" step="0.1" autofocus required />
+          </div>
+          <div class="field">
+            <label for="edit-pressure">Tekanan Udara (hPa / mb)</label>
+            <input id="edit-pressure" type="number" step="0.1" required />
+          </div>
+          <div class="field">
+            <label for="edit-humidity">Kelembaban Udara (%)</label>
+            <input id="edit-humidity" type="number" step="0.1" min="0" max="100" required />
+          </div>
+          <div class="field">
+            <label for="edit-wind">Kecepatan Angin (km/jam)</label>
+            <input id="edit-wind" type="number" step="0.1" min="0" required />
+          </div>
+          <div class="field">
+            <label for="edit-wind-dir">Arah Angin</label>
+            <input id="edit-wind-dir" type="text" placeholder="mis. Barat Daya (BD)" />
+          </div>
+          <div class="field">
+            <label for="edit-cloud">Tutupan Awan (%)</label>
+            <input id="edit-cloud" type="number" step="1" min="0" max="100" />
+          </div>
+          <div class="field full">
+            <label for="edit-condition">Kondisi Cuaca / Awan</label>
+            <input id="edit-condition" type="text" placeholder="mis. Cerah Berawan, Hujan Ringan" />
+          </div>
+          <div class="field full">
+            <label for="edit-notes">Catatan (mis. aplikasi HP / bukti screenshot)</label>
+            <input id="edit-notes" type="text" placeholder="mis. Info BMKG Android" />
+          </div>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn-danger" id="btn-clear-row">Kosongkan</button>
+        <button type="submit" value="cancel" class="btn-outline" formnovalidate>Batal</button>
+        <button type="submit" value="save" class="btn-primary">Simpan Manual</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal Settings & Location -->
+  <dialog id="settings-dialog" aria-labelledby="settings-dialog-title" closedby="any">
+    <div class="dialog-head">
+      <h1 id="settings-dialog-title">Pengaturan Lokasi & Identitas Makalah</h1>
+      <button type="button" class="btn-outline btn-sm" id="btn-close-settings" aria-label="Tutup pengaturan">Tutup</button>
+    </div>
+    <form id="settings-form" method="dialog">
+      <div class="dialog-body">
+        <div class="field">
+          <label for="city-search">Cari Kota / Kecamatan (untuk Auto-Fetch)</label>
+          <div style="display:flex; gap:8px;">
+            <input id="city-search" type="text" placeholder="Ketik mis. Bandung, Surabaya, Depok..." style="flex:1;" autofocus />
+            <button type="button" class="btn-outline" id="btn-search-city">Cari</button>
+          </div>
+        </div>
+        <div id="geo-results" class="geo-results"></div>
+
+        <div class="form-grid">
+          <div class="field full">
+            <label for="cfg-location">Nama Lokasi Terpilih</label>
+            <input id="cfg-location" type="text" required />
+          </div>
+          <div class="field">
+            <label for="cfg-lat">Latitude</label>
+            <input id="cfg-lat" type="number" step="0.0001" required />
+          </div>
+          <div class="field">
+            <label for="cfg-lon">Longitude</label>
+            <input id="cfg-lon" type="number" step="0.0001" required />
+          </div>
+          <div class="field">
+            <label for="cfg-name">Nama Mahasiswa</label>
+            <input id="cfg-name" type="text" placeholder="Opsional (untuk header Excel)" />
+          </div>
+          <div class="field">
+            <label for="cfg-nim">NIM</label>
+            <input id="cfg-nim" type="text" placeholder="Opsional" />
+          </div>
+          <div class="field full">
+            <label for="cfg-app">Alat / Aplikasi Ukur</label>
+            <input id="cfg-app" type="text" placeholder="mis. Info BMKG (Android) + Open-Meteo" />
+          </div>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="submit" value="cancel" class="btn-outline" formnovalidate>Batal</button>
+        <button type="submit" value="save" class="btn-primary">Simpan Pengaturan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    let state = { config: {}, measurements: [], summary: {}, current_slot: {} };
+    let activeMetric = "temp_c";
+    let activeFilter = "all";
+    let chartInstance = null;
+
+    const METRIC_META = {
+      temp_c: { label: "Suhu Udara (°C)", unit: "°C" },
+      pressure_hpa: { label: "Tekanan Udara (hPa)", unit: "hPa" },
+      humidity_pct: { label: "Kelembaban Udara (%)", unit: "%" },
+      wind_kmh: { label: "Kecepatan Angin (km/jam)", unit: "km/jam" },
+    };
+
+    const editDialog = document.getElementById("edit-dialog");
+    const settingsDialog = document.getElementById("settings-dialog");
+
+    // Fallback for closedby="any" in browsers without HTMLDialogElement.prototype.closedBy
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+        let pressedOutside = false;
+        dialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e, dialog); });
+        dialog.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+      }
+    }
+
+    function showBanner(msg, type = "ok") {
+      const el = document.getElementById("status-banner");
+      el.textContent = msg;
+      el.className = `status-banner show ${type}`;
+      clearTimeout(showBanner._t);
+      showBanner._t = setTimeout(() => { el.className = "status-banner"; }, 5000);
+    }
+
+    async function loadData() {
+      const res = await fetch("/api/data");
+      state = await res.json();
+      renderHeader();
+      renderSummary();
+      renderChart();
+      renderTable();
+    }
+
+    function renderHeader() {
+      const c = state.config;
+      const cs = state.current_slot;
+      const storageLabels = {
+        upstash_redis: "Cloud Redis (Permanen)",
+        local_file: "File Lokal",
+        vercel_tmp: "Sementara (/tmp)",
+      };
+      const storageText = storageLabels[state.storage_mode] || state.storage_mode || "";
+      document.getElementById("header-meta").textContent =
+        `Lokasi: ${c.location_name} (${c.latitude}, ${c.longitude}) • Periode: 28 Nov – 11 Des • Slot aktif: ${cs.date} ${cs.slot} • Penyimpanan: ${storageText}`;
+
+      const warn = document.getElementById("storage-warning");
+      if (state.storage_mode === "vercel_tmp") {
+        warn.textContent =
+          "Perhatian: Aplikasi berjalan di Vercel tanpa Upstash Redis. Hubungkan Storage -> Upstash Redis (Gratis) di dashboard Vercel agar data tidak ter-reset.";
+        warn.classList.add("show");
+      } else {
+        warn.classList.remove("show");
+      }
+    }
+
+    function fmtVal(v, suffix = "") {
+      return v === null || v === undefined ? "-" : `${v}${suffix}`;
+    }
+
+    function renderSummary() {
+      const s = state.summary;
+      document.getElementById("stat-progress").textContent = `${s.filled_slots} / ${s.total_slots}`;
+      document.getElementById("stat-progress-pct").textContent = `${s.completion_pct}% selesai`;
+      document.getElementById("progress-fill").style.width = `${s.completion_pct}%`;
+
+      document.getElementById("stat-temp").textContent = fmtVal(s.temp_c.avg, " °C");
+      document.getElementById("stat-temp-range").textContent = `Min ${fmtVal(s.temp_c.min)} / Maks ${fmtVal(s.temp_c.max)}`;
+
+      document.getElementById("stat-pressure").textContent = fmtVal(s.pressure_hpa.avg, " hPa");
+      document.getElementById("stat-pressure-range").textContent = `Min ${fmtVal(s.pressure_hpa.min)} / Maks ${fmtVal(s.pressure_hpa.max)}`;
+
+      document.getElementById("stat-humidity").textContent = fmtVal(s.humidity_pct.avg, " %");
+      document.getElementById("stat-humidity-range").textContent = `Min ${fmtVal(s.humidity_pct.min)} / Maks ${fmtVal(s.humidity_pct.max)}`;
+
+      document.getElementById("stat-wind").textContent = fmtVal(s.wind_kmh.avg, " km/jam");
+      document.getElementById("stat-wind-range").textContent = `Min ${fmtVal(s.wind_kmh.min)} / Maks ${fmtVal(s.wind_kmh.max)}`;
+    }
+
+    function renderChart() {
+      const dates = [...new Set(state.measurements.map((r) => r.date))];
+      const byKey = new Map(state.measurements.map((r) => [`${r.date}_${r.slot}`, r]));
+      const meta = METRIC_META[activeMetric];
+
+      const slotDefs = [
+        { slot: "07:00", label: "Pukul 07:00", color: "#0284c7" },
+        { slot: "12:00", label: "Pukul 12:00", color: "#ea580c" },
+        { slot: "15:00", label: "Pukul 15:00", color: "#7c3aed" },
+      ];
+
+      const datasets = slotDefs.map((sd) => ({
+        label: sd.label,
+        data: dates.map((d) => {
+          const row = byKey.get(`${d}_${sd.slot}`);
+          return row ? row[activeMetric] : null;
+        }),
+        borderColor: sd.color,
+        backgroundColor: sd.color,
+        tension: 0.25,
+        spanGaps: true,
+        pointRadius: 4,
+      }));
+
+      const ctx = document.getElementById("weather-chart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: { labels: dates.map((d) => d.slice(5)), datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { position: "top" },
+            title: { display: true, text: meta.label },
+          },
+          scales: {
+            y: { title: { display: true, text: meta.unit } },
+            x: { title: { display: true, text: "Tanggal (BB-HH)" } },
+          },
+        },
+      });
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("table-body");
+      tbody.innerHTML = "";
+      const today = state.current_slot.date;
+
+      const filtered = state.measurements.filter((r) => {
+        if (activeFilter === "today") return r.date === today;
+        if (activeFilter === "empty") return r.source === "kosong";
+        if (activeFilter === "filled") return r.source !== "kosong";
+        return true;
+      });
+
+      for (const r of filtered) {
+        const tr = document.createElement("tr");
+        if (r.date === today) tr.className = "today-row";
+
+        const badgeClass = `badge badge-${r.source || "kosong"}`;
+        const windText = r.wind_kmh === null ? "-" : `${r.wind_kmh}${r.wind_dir ? " (" + r.wind_dir + ")" : ""}`;
+
+        tr.innerHTML = `
+          <th>Hari ${r.day_num} · ${r.date}</th>
+          <td>${r.slot}</td>
+          <td>${fmtVal(r.temp_c)}</td>
+          <td>${fmtVal(r.pressure_hpa)}</td>
+          <td>${fmtVal(r.humidity_pct)}</td>
+          <td>${windText}</td>
+          <td>${r.condition || "-"}</td>
+          <td><span class="${badgeClass}">${r.source}</span></td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="btn-outline btn-sm" data-auto="${r.id}">Auto</button>
+              <button type="button" class="btn-primary btn-sm" data-edit="${r.id}">Edit</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function fetchSlot(dateStr = null, slotStr = null) {
+      try {
+        const res = await fetch("/api/fetch-now", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date: dateStr, slot: slotStr, force: true }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal mengambil data cuaca.");
+        const row = data.row;
+        showBanner(`Berhasil ambil data ${row.date} ${row.slot}: ${row.temp_c}°C, ${row.pressure_hpa} hPa, ${row.humidity_pct}%, ${row.wind_kmh} km/jam (${row.condition}).`);
+        await loadData();
+      } catch (err) {
+        showBanner(err.message, "err");
+      }
+    }
+
+    function openEditModal(rowId) {
+      const r = state.measurements.find((m) => m.id === rowId);
+      if (!r) return;
+      document.getElementById("edit-dialog-title").textContent = `Edit Data — Hari ${r.day_num} (${r.date} ${r.slot})`;
+      document.getElementById("edit-id").value = r.id;
+      document.getElementById("edit-temp").value = r.temp_c ?? "";
+      document.getElementById("edit-pressure").value = r.pressure_hpa ?? "";
+      document.getElementById("edit-humidity").value = r.humidity_pct ?? "";
+      document.getElementById("edit-wind").value = r.wind_kmh ?? "";
+      document.getElementById("edit-wind-dir").value = r.wind_dir ?? "";
+      document.getElementById("edit-cloud").value = r.cloud_cover_pct ?? "";
+      document.getElementById("edit-condition").value = r.condition ?? "";
+      document.getElementById("edit-notes").value = r.notes ?? "";
+      editDialog.showModal();
+    }
+
+    editDialog.addEventListener("close", async () => {
+      const action = editDialog.returnValue;
+      editDialog.returnValue = "";
+      if (action !== "save") return;
+
+      const payload = {
+        id: document.getElementById("edit-id").value,
+        temp_c: document.getElementById("edit-temp").value,
+        pressure_hpa: document.getElementById("edit-pressure").value,
+        humidity_pct: document.getElementById("edit-humidity").value,
+        wind_kmh: document.getElementById("edit-wind").value,
+        wind_dir: document.getElementById("edit-wind-dir").value,
+        cloud_cover_pct: document.getElementById("edit-cloud").value,
+        condition: document.getElementById("edit-condition").value,
+        notes: document.getElementById("edit-notes").value,
+      };
+      const res = await fetch("/api/measurement", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        showBanner("Data manual berhasil disimpan.");
+        await loadData();
+      } else {
+        showBanner("Gagal menyimpan data manual.", "err");
+      }
+    });
+
+    document.getElementById("btn-clear-row").addEventListener("click", async () => {
+      const id = document.getElementById("edit-id").value;
+      await fetch("/api/measurement", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, clear: true }),
+      });
+      editDialog.close("cancel");
+      showBanner("Slot pengukuran dikosongkan.");
+      await loadData();
+    });
+
+    document.getElementById("btn-close-edit").addEventListener("click", () => editDialog.close("cancel"));
+
+    function openSettingsModal() {
+      const c = state.config;
+      document.getElementById("cfg-location").value = c.location_name || "";
+      document.getElementById("cfg-lat").value = c.latitude ?? "";
+      document.getElementById("cfg-lon").value = c.longitude ?? "";
+      document.getElementById("cfg-name").value = c.student_name || "";
+      document.getElementById("cfg-nim").value = c.student_nim || "";
+      document.getElementById("cfg-app").value = c.app_source || "";
+      document.getElementById("geo-results").innerHTML = "";
+      document.getElementById("city-search").value = "";
+      settingsDialog.showModal();
+    }
+
+    settingsDialog.addEventListener("close", async () => {
+      const action = settingsDialog.returnValue;
+      settingsDialog.returnValue = "";
+      if (action !== "save") return;
+
+      const payload = {
+        location_name: document.getElementById("cfg-location").value.trim(),
+        latitude: parseFloat(document.getElementById("cfg-lat").value),
+        longitude: parseFloat(document.getElementById("cfg-lon").value),
+        student_name: document.getElementById("cfg-name").value.trim(),
+        student_nim: document.getElementById("cfg-nim").value.trim(),
+        app_source: document.getElementById("cfg-app").value.trim(),
+      };
+      const res = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        showBanner("Pengaturan lokasi & identitas disimpan.");
+        await loadData();
+      }
+    });
+
+    document.getElementById("btn-close-settings").addEventListener("click", () => settingsDialog.close("cancel"));
+    document.getElementById("btn-open-settings").addEventListener("click", openSettingsModal);
+    document.getElementById("btn-fetch-now").addEventListener("click", () => fetchSlot());
+    document.getElementById("btn-sync-due").addEventListener("click", async () => {
+      try {
+        const res = await fetch("/api/sync", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal sinkronisasi.");
+        showBanner(
+          data.updated_count > 0
+            ? `Berhasil mengisi otomatis ${data.updated_count} slot yang sudah lewat (${data.updated_ids.join(", ")}).`
+            : "Semua slot hingga jam ini sudah terisi."
+        );
+        await loadData();
+      } catch (err) {
+        showBanner(err.message, "err");
+      }
+    });
+
+    document.getElementById("btn-export-png").addEventListener("click", async () => {
+      const dates = [...new Set(state.measurements.map((r) => r.date))];
+      const byKey = new Map(state.measurements.map((r) => [`${r.date}_${r.slot}`, r]));
+      const slotDefs = [
+        { slot: "07:00", label: "Pukul 07:00", color: "#0284c7" },
+        { slot: "12:00", label: "Pukul 12:00", color: "#ea580c" },
+        { slot: "15:00", label: "Pukul 15:00", color: "#7c3aed" },
+      ];
+      const panels = [
+        { key: "temp_c", title: "Suhu Udara (°C)", unit: "°C" },
+        { key: "pressure_hpa", title: "Tekanan Udara (hPa)", unit: "hPa" },
+        { key: "humidity_pct", title: "Kelembaban Udara (%)", unit: "%" },
+        { key: "wind_kmh", title: "Kecepatan Angin (km/jam)", unit: "km/jam" },
+      ];
+
+      const outCanvas = document.createElement("canvas");
+      outCanvas.width = 1600;
+      outCanvas.height = 1060;
+      const octx = outCanvas.getContext("2d");
+      octx.fillStyle = "#ffffff";
+      octx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+
+      octx.fillStyle = "#0f172a";
+      octx.font = "bold 26px system-ui, -apple-system, Segoe UI, sans-serif";
+      octx.textAlign = "center";
+      octx.fillText(
+        `Kurva Hasil Pengukuran Cuaca (28 Nov – 11 Des) — ${state.config.location_name || ""}`,
+        outCanvas.width / 2,
+        46
+      );
+
+      for (let i = 0; i < panels.length; i++) {
+        const p = panels[i];
+        const tmp = document.createElement("canvas");
+        tmp.width = 760;
+        tmp.height = 460;
+        const datasets = slotDefs.map((sd) => ({
+          label: sd.label,
+          data: dates.map((d) => {
+            const row = byKey.get(`${d}_${sd.slot}`);
+            return row ? row[p.key] : null;
+          }),
+          borderColor: sd.color,
+          backgroundColor: sd.color,
+          tension: 0.25,
+          spanGaps: true,
+          pointRadius: 4,
+        }));
+        const ch = new Chart(tmp.getContext("2d"), {
+          type: "line",
+          data: { labels: dates.map((d) => d.slice(5)), datasets },
+          options: {
+            responsive: false,
+            animation: false,
+            plugins: {
+              legend: { position: "top" },
+              title: { display: true, text: p.title, font: { size: 16 } },
+            },
+            scales: {
+              y: { title: { display: true, text: p.unit } },
+              x: { title: { display: true, text: "Tanggal (BB-HH)" } },
+            },
+          },
+        });
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        octx.drawImage(tmp, 30 + col * 780, 75 + row * 485);
+        ch.destroy();
+      }
+
+      const link = document.createElement("a");
+      link.download = "grafik_cuaca_lengkap.png";
+      link.href = outCanvas.toDataURL("image/png");
+      link.click();
+    });
+
+    document.getElementById("btn-search-city").addEventListener("click", async () => {
+      const q = document.getElementById("city-search").value.trim();
+      const box = document.getElementById("geo-results");
+      if (q.length < 2) return;
+      box.innerHTML = "<small>Mencari lokasi...</small>";
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      box.innerHTML = "";
+      if (!data.results || !data.results.length) {
+        box.innerHTML = "<small>Lokasi tidak ditemukan. Coba nama kota lain.</small>";
+        return;
+      }
+      for (const item of data.results) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "geo-item";
+        btn.textContent = `${item.name} (${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)})`;
+        btn.addEventListener("click", () => {
+          document.getElementById("cfg-location").value = item.name;
+          document.getElementById("cfg-lat").value = item.latitude.toFixed(4);
+          document.getElementById("cfg-lon").value = item.longitude.toFixed(4);
+          box.innerHTML = "";
+        });
+        box.appendChild(btn);
+      }
+    });
+
+    document.getElementById("chart-tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-metric]");
+      if (!btn) return;
+      activeMetric = btn.dataset.metric;
+      for (const b of document.querySelectorAll("#chart-tabs button")) {
+        b.setAttribute("aria-pressed", String(b === btn));
+      }
+      renderChart();
+    });
+
+    document.getElementById("filter-tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-filter]");
+      if (!btn) return;
+      activeFilter = btn.dataset.filter;
+      for (const b of document.querySelectorAll("#filter-tabs button")) {
+        b.setAttribute("aria-pressed", String(b === btn));
+      }
+      renderTable();
+    });
+
+    document.getElementById("table-body").addEventListener("click", (e) => {
+      const autoBtn = e.target.closest("button[data-auto]");
+      if (autoBtn) {
+        const [d, s] = autoBtn.dataset.auto.split("_");
+        fetchSlot(d, s);
+        return;
+      }
+      const editBtn = e.target.closest("button[data-edit]");
+      if (editBtn) {
+        openEditModal(editBtn.dataset.edit);
+      }
+    });
+
+    loadData();
+  </script>
+</body>
+</html>

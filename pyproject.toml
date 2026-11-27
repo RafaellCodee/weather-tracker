@@ -1,0 +1,11 @@
+[project]
+name = "weather-tracker"
+version = "1.0.0"
+description = "Tracker Pengukuran Cuaca Otomatis & Manual (14 Hari, 07:00 / 12:00 / 15:00)"
+requires-python = ">=3.11"
+dependencies = [
+    "flask>=3.1.0",
+    "requests>=2.32.0",
+    "openpyxl>=3.1.5",
+    "matplotlib>=3.9.0",
+]
