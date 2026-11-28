@@ -4,6 +4,7 @@ import io
 import os
 from flask import Flask, Response, jsonify, render_template, request, send_file
 
+from telegram_core import handle_telegram_update, run_scheduled_telegram_report
 from weather_core import (
     build_csv_bytes,
     build_excel_bytes,
@@ -95,15 +96,22 @@ def api_cron():
             return jsonify({"error": "Unauthorized"}), 401
 
     slot = request.args.get("slot")
+    target_slot = slot if slot in ("07:00", "12:00", "15:00") else None
     try:
-        if slot in ("07:00", "12:00", "15:00"):
-            live_res = record_auto_measurement(target_slot=slot, force=False)
-            sync_res = sync_due_slots(force=False)
-            return jsonify({"mode": "slot+sync", "live": live_res, "sync": sync_res})
-        sync_res = sync_due_slots(force=False)
-        return jsonify({"mode": "sync", "sync": sync_res})
+        res = run_scheduled_telegram_report(target_slot=target_slot, send_excel=True)
+        return jsonify(res)
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
+
+
+@app.route("/api/telegram", methods=["POST"])
+def api_telegram():
+    update = request.get_json(silent=True) or {}
+    try:
+        res = handle_telegram_update(update)
+        return jsonify(res)
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
 
 
 @app.route("/api/measurement", methods=["PUT"])

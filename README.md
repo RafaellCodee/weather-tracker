@@ -1,38 +1,43 @@
-# Tracker Pengukuran Cuaca Otomatis & Manual (14 Hari)
+# Bot Telegram & Dashboard Pengukuran Cuaca (14 Hari)
 
-Aplikasi dashboard web + auto-fetcher untuk tugas pengukuran cuaca individu selama **14 hari (28 November – 11 Desember)** pada pukul **07:00, 12:00, dan 15:00 WIB**. Bisa dijalankan **lokal di Windows** maupun **online 24/7 di Vercel (Gratis)**.
+Sistem **Bot Telegram otomatis + Auto-Update Excel (`.xlsx`) + Dashboard Web** untuk tugas pengukuran cuaca individu selama **14 hari (28 November – 11 Desember)** pada pukul **07:00, 12:00, dan 15:00 WIB**.
 
-## Fitur Utama
-- **Mode Gabungan (Otomatis + Manual)**: Ambil data cuaca real-time & historis per jam (Suhu, Tekanan Udara, Kelembaban, Kecepatan & Arah Angin, Tutupan Awan, Kondisi Cuaca) via Open-Meteo API, atau klik **Edit** untuk menimpa dengan angka dari aplikasi HP Android (Info BMKG).
-- **Auto-Sync Slot (07:00, 12:00, 15:00 WIB)**: Mengisi semua slot yang sudah lewat secara otomatis berdasarkan data jam eksak Open-Meteo tanpa menimpa data manual.
-- **Ekspor Siap Makalah**:
-  - **Excel (`.xlsx`)**: Tabel 42 pengukuran + rumus rata-rata/min/maks + sheet ringkasan harian & 4 grafik garis Excel.
-  - **Grafik PNG (`grafik_cuaca_lengkap.png`)**: 4 panel (Suhu, Tekanan, Kelembaban, Angin) dirender langsung resolusi tinggi di browser.
-  - **CSV (`.csv`)**: Data mentah UTF-8.
+## Cara Kerja Bot Telegram
+Setiap kali jadwal tiba (07:00, 12:00, 15:00 WIB) atau saat Anda kirim perintah:
+1. Bot otomatis mengambil data cuaca (Suhu, Tekanan Udara, Kelembaban, Kecepatan & Arah Angin, Tutupan Awan, Kondisi Cuaca).
+2. Bot otomatis memperbarui file **`laporan_pengukuran_cuaca.xlsx`** (lengkap dengan tabel 42 slot, rumus rata-rata/min/maks, & 4 grafik garis).
+3. Bot langsung mengirim **ringkasan pesan + file Excel `.xlsx` terbaru** ke chat Telegram Anda!
 
----
-
-## Deploy ke Vercel (Online 24/7 + Otomatis Ambil Data)
-
-1. **Push folder proyek ini ke repository GitHub Anda** (bisa private/public).
-2. Buka [vercel.com](https://vercel.com) → **Add New Project** → pilih repo tersebut → klik **Deploy**.
-3. **Hubungkan Database Gratis (Wajib agar data tersimpan permanen di Vercel)**:
-   - Di dashboard proyek Vercel → tab **Storage** → **Create Database** → pilih **Upstash Redis** (Free tier) → **Connect to Project**.
-   - Ini otomatis menambahkan `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` (atau `KV_REST_API_*`).
-   - Lakukan **Redeploy** sekali setelah menghubungkan Redis.
-4. **Jadwal Otomatis di Vercel**:
-   - File `vercel.json` sudah memasang **Vercel Cron Job** (`0 9 * * *` UTC = **16:00 WIB setiap hari**, 100% gratis di Vercel Hobby) yang memanggil `/api/cron` dan otomatis mengisi 3 slot hari itu (**07:00, 12:00, 15:00 WIB**) menggunakan data jam eksak Open-Meteo!
-   - *(Opsional — real-time tepat jam 07:00, 12:00, 15:00 WIB)*: Di GitHub repo Anda → **Settings → Secrets and variables → Actions**, tambahkan secret `VERCEL_APP_URL` (contoh: `https://nama-app.vercel.app`) dan (opsional) `CRON_SECRET`. Workflow `.github/workflows/auto-fetch.yml` akan otomatis memicu `/api/cron` tepat pukul 07:00, 12:00, dan 15:00 WIB!
+### Daftar Perintah Bot Telegram
+- `/cuaca` — Ambil data cuaca sekarang + kirim file Excel terbaru
+- `/sync` — Isi otomatis semua slot (07:00, 12:00, 15:00) yang sudah lewat
+- `/excel` — Kirim file `laporan_pengukuran_cuaca.xlsx` terbaru
+- `/status` — Lihat progres pengisian & statistik rata-rata
+- `/lokasi Bandung` — Ubah kota/kecamatan pengukuran langsung dari Telegram
+- `/manual 2026-11-28 07:00 26.5 1011 82 6.2 Cerah Berawan` — Input/edit manual sesuai HP Android
 
 ---
 
-## Cara Menjalankan Lokal (Windows)
-1. Klik ganda `start_dashboard.bat` atau jalankan:
-   ```powershell
-   & "$env:USERPROFILE\.local\bin\uv.exe" run app.py
-   ```
-   Lalu buka `http://127.0.0.1:5050`.
-2. *(Opsional)* Aktifkan Windows Task Scheduler lokal:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\setup_scheduler.ps1
-   ```
+## Setup Bot Telegram (2 Menit)
+1. Buka **@BotFather** di Telegram → kirim `/newbot` → salin **Bot Token**.
+2. Cari Chat ID Anda lewat **@userinfobot** (atau kirim `/start` ke bot Anda setelah berjalan).
+3. **Jika deploy di Vercel (24/7 online)**:
+   - Di Vercel Project → **Settings → Environment Variables**, tambahkan:
+     - `TELEGRAM_BOT_TOKEN` = token dari @BotFather
+     - `TELEGRAM_CHAT_ID` = Chat ID Anda
+   - Hubungkan **Storage → Upstash Redis (Gratis)** → **Redeploy**.
+   - Pasang Webhook sekali saja (buka URL ini di browser):
+     ```
+     https://api.telegram.org/bot<TOKEN_ANDA>/setWebhook?url=https://<DOMAIN_VERCEL_ANDA>/api/telegram
+     ```
+   - Untuk kiriman tepat 3× sehari (**07:00, 12:00, 15:00 WIB**), pasang URL `https://<DOMAIN_VERCEL_ANDA>/api/cron?slot=07:00` (dan `12:00`, `15:00`) di **cron-job.org** (gratis) atau pakai **Vercel Cron** bawaan (16:00 WIB otomatis mengisi 3 slot sekaligus).
+4. **Jika dijalankan Lokal di Windows**:
+   - Salin `.env.example` menjadi `.env`, isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID`.
+   - Aktifkan jadwal otomatis 07:00, 12:00, 15:00 (auto-edit `exports/laporan_pengukuran_cuaca.xlsx` + kirim ke Telegram):
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File .\setup_scheduler.ps1
+     ```
+   - *(Opsional)* Jalankan bot interaktif lokal:
+     ```powershell
+     & "$env:USERPROFILE\.local\bin\uv.exe" run telegram_bot.py --poll
+     ```

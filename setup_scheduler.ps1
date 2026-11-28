@@ -1,5 +1,6 @@
 # Daftar 3 jadwal otomatis di Windows Task Scheduler (07:00, 12:00, 15:00)
-# Jalankan script ini sekali di PowerShell untuk mengaktifkan pencatatan cuaca otomatis harian.
+# Setiap jadwal akan otomatis ambil data cuaca, update file Excel (exports/laporan_pengukuran_cuaca.xlsx),
+# dan mengirim laporan + file Excel ke Telegram Anda (jika .env sudah diisi).
 
 $ProjectDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $UvPath = Join-Path $env:USERPROFILE ".local\bin\uv.exe"
@@ -18,7 +19,7 @@ $Slots = @(
 foreach ($s in $Slots) {
     $Action = New-ScheduledTaskAction `
         -Execute $UvPath `
-        -Argument "run --project `"$ProjectDir`" `"$ProjectDir\auto_fetch.py`" --slot $($s.Time)" `
+        -Argument "run --project `"$ProjectDir`" `"$ProjectDir\telegram_bot.py`" --send --slot $($s.Time)" `
         -WorkingDirectory $ProjectDir
 
     $Trigger = New-ScheduledTaskTrigger -Daily -At $s.Time
@@ -29,7 +30,7 @@ foreach ($s in $Slots) {
         -Action $Action `
         -Trigger $Trigger `
         -Settings $Settings `
-        -Description "Pengukuran cuaca otomatis harian ($($s.Time)) untuk tugas 14 hari" `
+        -Description "Bot Telegram cuaca otomatis ($($s.Time)) + auto-update Excel" `
         -Force | Out-Null
 
     Write-Host "[OK] Terdaftar: $($s.Name) setiap hari pukul $($s.Time)" -ForegroundColor Green
